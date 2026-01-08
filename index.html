@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Worm Colony</title>
+  <meta name="description" content="Feed the colony. Watch it split. New nests form." />
+
+  <!-- One font. Clean + premium. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg:#05060A;
+      --panel:rgba(14,16,22,.62);
+      --panel2:rgba(10,12,18,.45);
+      --stroke:rgba(255,255,255,.10);
+      --text:#E9EEF7;
+      --muted:rgba(233,238,247,.72);
+      --muted2:rgba(233,238,247,.55);
+
+      /* logo colors */
+      --g:#6DFFB5;
+      --b:#64A9FF;
+      --p:#FF5C93; /* rare split */
+      --w:#FFD36D; /* milestone */
+
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --r:18px;
+      --maxw: 1180px;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:"Space Grotesk", ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color:var(--text);
+      background:
+        radial-gradient(1150px 850px at 18% 6%, rgba(100,169,255,.15), transparent 58%),
+        radial-gradient(900px 700px at 82% 12%, rgba(109,255,181,.12), transparent 58%),
+        radial-gradient(1100px 800px at 55% 92%, rgba(255,92,147,.08), transparent 60%),
+        linear-gradient(180deg, #04050a, #03040a 55%, #04050a);
+      overflow:hidden;
+    }
+
+    /* subtle grain */
+    .grain{
+      position:fixed; inset:-40%;
+      opacity:.12;
+      pointer-events:none;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.95' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.35'/%3E%3C/svg%3E");
+      background-size:160px 160px;
+      mix-blend-mode:overlay;
+      transform: translateZ(0);
+    }
+
+    .wrap{
+      height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:22px;
+    }
+
+    .app{
+      position:relative;
+      width:min(var(--maxw), 100%);
+      height:min(770px, calc(100vh - 44px));
+      border:1px solid var(--stroke);
+      border-radius: calc(var(--r) + 10px);
+      background: linear-gradient(180deg, rgba(12,14,18,.62), rgba(10,12,16,.52));
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    /* ticker pattern (subtle) */
+    .pattern{
+      position:absolute; inset:0;
+      pointer-events:none;
+      opacity:.045;
+      font-weight:700;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+      background:
+        radial-gradient(900px 650px at 40% 20%, rgba(109,255,181,.30), transparent 60%),
+        radial-gradient(900px 650px at 65% 80%, rgba(100,169,255,.26), transparent 62%);
+      mask-image: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,.55) 40%, rgba(0,0,0,.14));
+    }
+    .pattern::before{
+      content: attr(data-pattern);
+      position:absolute;
+      left:-10%;
+      top:-18%;
+      width:120%;
+      transform: rotate(-9deg);
+      font-size:48px;
+      line-height:1.85;
+      white-space:pre-wrap;
+      color:#fff;
+      text-shadow: 0 0 22px rgba(109,255,181,.12), 0 0 22px rgba(100,169,255,.12);
+    }
+
+    header{
+      position:relative;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:14px;
+      padding:18px 18px 12px 18px;
+      border-bottom:1px solid var(--stroke);
+      background: linear-gradient(180deg, rgba(8,9,12,.40), rgba(8,9,12,.18));
+      backdrop-filter: blur(10px);
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      min-width: 280px;
+    }
+    .logo{
+      width:46px; height:46px;
+      border-radius:15px;
+      border:1px solid rgba(255,255,255,.12);
+      overflow:hidden;
+      box-shadow: 0 12px 34px rgba(0,0,0,.45);
+      background: rgba(0,0,0,.25);
+      flex: 0 0 auto;
+    }
+    .logo img{width:100%; height:100%; object-fit:cover; display:block}
+
+    .brand h1{
+      margin:0;
+      font-size:16px;
+      letter-spacing:.06em;
+      text-transform:uppercase;
+      line-height:1.1;
+    }
+    .brand .sub{
+      margin-top:3px;
+      font-size:12px;
+      color:var(--muted);
+      letter-spacing:.02em;
+    }
+
+    .top-actions{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+    }
+
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:9px 12px;
+      border-radius:999px;
+      border:1px solid var(--stroke);
+      background: rgba(0,0,0,.18);
+      color:var(--muted);
+      font-size:12px;
+      user-select:none;
+    }
+    .dot{
+      width:8px; height:8px;
+      border-radius:999px;
+      background: linear-gradient(90deg, var(--g), var(--b));
+      box-shadow: 0 0 14px rgba(109,255,181,.35);
+    }
+
+    .btn{
+      appearance:none;
+      border:none;
+      cursor:pointer;
+      border-radius:14px;
+      padding:10px 12px;
+      font-weight:700;
+      letter-spacing:.02em;
+      background: linear-gradient(90deg, rgba(109,255,181,.95), rgba(100,169,255,.95));
+      color:#061016;
+      box-shadow: 0 18px 44px rgba(0,0,0,.35);
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .btn:hover{filter:saturate(1.05)}
+    .btn:active{transform: translateY(1px) scale(.99)}
+    .btn.ghost{
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      border:1px solid var(--stroke);
+      box-shadow:none;
+      font-weight:600;
+    }
+
+    main{
+      display:grid;
+      grid-template-columns: 1.65fr .95fr;
+      height: calc(100% - 74px);
+    }
+
+    /* stage */
+    .stage{
+      position:relative;
+      border-right:1px solid var(--stroke);
+      overflow:hidden;
+      background:
+        radial-gradient(900px 700px at 50% 60%, rgba(255,255,255,.035), transparent 60%),
+        radial-gradient(900px 700px at 60% 30%, rgba(109,255,181,.055), transparent 55%),
+        radial-gradient(900px 700px at 40% 70%, rgba(100,169,255,.055), transparent 55%),
+        rgba(0,0,0,.10);
+    }
+    canvas{width:100%; height:100%; display:block}
+
+    /* signature watermark: hard-to-copy */
+    .signature{
+      position:absolute;
+      left:16px;
+      bottom:16px;
+      display:flex;
+      align-items:flex-end;
+      gap:10px;
+      padding:10px 12px;
+      border-radius:16px;
+      border:1px solid var(--stroke);
+      background: rgba(0,0,0,.28);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 50px rgba(0,0,0,.35);
+    }
+    .sig-left{display:flex; flex-direction:column; gap:3px}
+    .sig-title{
+      font-size:11px;
+      text-transform:uppercase;
+      letter-spacing:.14em;
+      color:var(--muted2);
+    }
+    .sig-hash{
+      font-size:12px;
+      letter-spacing:.08em;
+      color:var(--text);
+      font-weight:700;
+      white-space:nowrap;
+    }
+    .sig-bars{
+      width:86px; height:34px;
+      border-radius:12px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.03);
+      overflow:hidden;
+      background-size:cover;
+      background-position:center;
+    }
+
+    /* Sidebar */
+    .side{
+      padding:16px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      background: linear-gradient(180deg, rgba(0,0,0,.12), rgba(0,0,0,.06));
+    }
+
+    .card{
+      border:1px solid var(--stroke);
+      border-radius: var(--r);
+      background: rgba(0,0,0,.16);
+      box-shadow: 0 14px 44px rgba(0,0,0,.28);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding:12px 12px 10px 12px;
+      border-bottom:1px solid var(--stroke);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .card .hd h2{
+      margin:0;
+      font-size:12px;
+      letter-spacing:.12em;
+      text-transform:uppercase;
+      color:var(--muted);
+    }
+    .card .bd{padding:12px}
+
+    .grid2{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    .stat{
+      padding:10px 10px 9px 10px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.04);
+    }
+    .stat .k{
+      font-size:11px;
+      color:var(--muted2);
+      letter-spacing:.08em;
+      text-transform:uppercase;
+    }
+    .stat .v{
+      margin-top:5px;
+      font-size:18px;
+      font-weight:700;
+      letter-spacing:.02em;
+    }
+    .v .unit{font-size:12px; color:var(--muted); font-weight:600}
+
+    label{
+      display:block;
+      font-size:11px;
+      color:var(--muted2);
+      letter-spacing:.12em;
+      text-transform:uppercase;
+      margin-bottom:6px;
+    }
+    input{
+      width:100%;
+      padding:11px 12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.20);
+      color:var(--text);
+      outline:none;
+      font-weight:600;
+      letter-spacing:.02em;
+    }
+    input:focus{
+      border-color: rgba(109,255,181,.35);
+      box-shadow: 0 0 0 3px rgba(109,255,181,.08);
+    }
+
+    .row{display:flex; gap:10px; align-items:center}
+    .mini{font-size:12px; color:var(--muted); line-height:1.35}
+
+    .log{
+      max-height: 240px;
+      overflow:auto;
+      padding-right:6px;
+    }
+    .log::-webkit-scrollbar{width:10px}
+    .log::-webkit-scrollbar-thumb{
+      background: rgba(255,255,255,.08);
+      border-radius:10px;
+      border:2px solid rgba(0,0,0,.22);
+    }
+
+    .evt{
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(255,255,255,.03);
+      padding:9px 10px;
+      border-radius:14px;
+      margin-bottom:8px;
+    }
+    .evt .t{
+      font-size:11px;
+      color:var(--muted2);
+      letter-spacing:.10em;
+      text-transform:uppercase;
+    }
+    .evt .m{
+      margin-top:4px;
+      font-size:13px;
+      color:var(--text);
+      font-weight:600;
+    }
+    .pill{
+      display:inline-block;
+      font-size:10px;
+      font-weight:800;
+      letter-spacing:.12em;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.12);
+      margin-left:6px;
+      transform: translateY(-1px);
+    }
+    .pill.split{
+      border-color: rgba(255,92,147,.35);
+      color: rgba(255,92,147,.95);
+      background: rgba(255,92,147,.06);
+    }
+    .pill.milestone{
+      border-color: rgba(255,211,109,.35);
+      color: rgba(255,211,109,.95);
+      background: rgba(255,211,109,.07);
+    }
+
+    .progress{
+      height:10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.25);
+      overflow:hidden;
+    }
+    .progress > div{
+      height:100%;
+      width:0%;
+      background: linear-gradient(90deg, var(--g), var(--b));
+      border-radius:999px;
+      box-shadow: 0 0 18px rgba(109,255,181,.18);
+    }
+
+    /* Mobile */
+    @media (max-width: 980px){
+      body{overflow:auto}
+      .app{height:auto}
+      main{grid-template-columns:1fr; height:auto}
+      .stage{height: 62vh; border-right:none; border-bottom:1px solid var(--stroke)}
+      .side{padding:14px}
+    }
+  </style>
+</head>
+
+<body>
+  <div class="grain"></div>
+
+  <div class="wrap">
+    <div class="app" id="app">
+      <div class="pattern" id="pattern" data-pattern=""></div>
+
+      <header>
+        <div class="brand">
+          <div class="logo" title="Put your neon coin logo file here as logo.png">
+            <!-- Put your neon coin logo here -->
+            <img src="logo.png" alt="Worm Colony logo" />
+          </div>
+          <div>
+            <h1>Worm Colony <span style="opacity:.55">·</span> <span id="tickerLabel">$WORM</span></h1>
+            <div class="sub">Feed the colony. Random splits create new nests.</div>
+          </div>
+        </div>
+
+        <div class="top-actions">
+          <div class="chip" title="Simulation mode (swap to onchain feed later)">
+            <span class="dot"></span>
+            <span>Simulation Active</span>
+          </div>
+          <button class="btn ghost" id="resetBtn">Reset</button>
+          <button class="btn" id="feedBtn">Feed (Simulate Buy)</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="stage">
+          <canvas id="c"></canvas>
+
+          <div class="signature">
+            <div class="sig-left">
+              <div class="sig-title">Colony Signature</div>
+              <div class="sig-hash" id="sigText">—</div>
+            </div>
+            <div class="sig-bars" id="sigBars" aria-hidden="true"></div>
+          </div>
+        </section>
+
+        <aside class="side">
+          <div class="card">
+            <div class="hd">
+              <h2>Status</h2>
+              <div class="chip" style="padding:7px 10px">
+                <span style="width:7px;height:7px;border-radius:999px;background:linear-gradient(90deg,var(--g),var(--b))"></span>
+                <span>Nutrients</span>
+              </div>
+            </div>
+            <div class="bd">
+              <div class="grid2">
+                <div class="stat">
+                  <div class="k">Nutrients</div>
+                  <div class="v"><span id="nutrients">0</span> <span class="unit">N</span></div>
+                </div>
+                <div class="stat">
+                  <div class="k">Colonies</div>
+                  <div class="v"><span id="colonies">1</span></div>
+                </div>
+                <div class="stat">
+                  <div class="k">Worms</div>
+                  <div class="v"><span id="worms">0</span></div>
+                </div>
+                <div class="stat">
+                  <div class="k">Splits</div>
+                  <div class="v"><span id="splits">0</span></div>
+                </div>
+              </div>
+
+              <div style="height:12px"></div>
+
+              <div class="row">
+                <div style="flex:1">
+                  <label>Ticker</label>
+                  <input id="tickerInput" value="WORM" maxlength="6" />
+                </div>
+                <div style="flex:1">
+                  <label>Contract (optional)</label>
+                  <input id="contractInput" placeholder="Paste contract to lock signature" />
+                </div>
+              </div>
+
+              <div style="height:12px"></div>
+
+              <label>Split progress (nutrients)</label>
+              <div class="progress"><div id="splitBar"></div></div>
+              <div style="height:10px"></div>
+
+              <div class="mini">
+                Feeding adds nutrients. Nutrients convert into growth.
+                When the colony is strong enough, a <b>scout worm</b> can split off and found a new nest (random chance).
+                Worm sizes vary, but stay within a clean range (never tiny or absurd).
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="hd">
+              <h2>Controls</h2>
+              <div class="chip" style="padding:7px 10px">
+                <span style="width:7px;height:7px;border-radius:999px;background:var(--p);box-shadow:0 0 14px rgba(255,92,147,.25)"></span>
+                <span>Events</span>
+              </div>
+            </div>
+            <div class="bd">
+              <div class="row">
+                <button class="btn ghost" id="smallFeed">+ Small Feed</button>
+                <button class="btn ghost" id="bigFeed">+ Big Feed</button>
+              </div>
+              <div style="height:10px"></div>
+              <div class="row">
+                <button class="btn ghost" id="forceSplit">Force Split</button>
+                <button class="btn ghost" id="toggleTrails">Trails: On</button>
+              </div>
+              <div style="height:10px"></div>
+              <div class="mini" style="color:var(--muted2)">
+                Later: replace <b>simulateFeed()</b> with your onchain listener (buys/volume).
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="flex:1">
+            <div class="hd">
+              <h2>Event Log</h2>
+              <div class="chip" style="padding:7px 10px">
+                <span style="width:7px;height:7px;border-radius:999px;background:linear-gradient(90deg,var(--g),var(--b))"></span>
+                <span>Live</span>
+              </div>
+            </div>
+            <div class="bd">
+              <div class="log" id="log"></div>
+            </div>
+          </div>
+        </aside>
+      </main>
+    </div>
+  </div>
+
+<script>
+/* ===========================
+   Config / Mechanics
+=========================== */
+const CFG = {
+  // Nutrient economy
+  smallFeed: 18,
+  bigFeed: 65,
+
+  // Growth costs
+  costPerSegment: 1.55,      // nutrients -> length across worms
+  costPerNewWorm: 18,        // spawn new worm in a colony
+  costPerNewColony: 160,     // min nutrients to be eligible for random split event
+
+  // Split probability (when eligible)
+  baseSplitChance: 0.035,    // baseline chance per "tick"
+  splitChancePer100N: 0.07,  // extra chance per 100 nutrients
+  scoutTravelSeconds: 4.6,
+
+  // Worm thickness range (controlled)
+  wormSizeMin: 0.85,
+  wormSizeMax: 1.35,
+
+  // Limits (keep it clean)
+  maxColonies: 10,
+  maxWormsPerColony: 22,
+
+  // Visual feel
+  backgroundFade: 0.14,      // trails (lower = more trails)
+  colonyGlow: 0.22
+};
+
+/* ===========================
+   Seeded RNG for “signature”
+=========================== */
+function xmur3(str){
+  let h=1779033703 ^ str.length;
+  for (let i=0;i<str.length;i++){
+    h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return function(){
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return (h ^= (h >>> 16)) >>> 0;
+  }
+}
+function sfc32(a,b,c,d){
+  return function(){
+    a >>>= 0; b >>>= 0; c >>>= 0; d >>>= 0;
+    let t = (a + b) | 0;
+    a = b ^ (b >>> 9);
+    b = (c + (c << 3)) | 0;
+    c = (c << 21) | (c >>> 11);
+    d = (d + 1) | 0;
+    t = (t + d) | 0;
+    c = (c + t) | 0;
+    return (t >>> 0) / 4294967296;
+  }
+}
+function makeRng(seedStr){
+  const seed = xmur3(seedStr);
+  return sfc32(seed(), seed(), seed(), seed());
+}
+const clamp = (v,a,b)=>Math.max(a, Math.min(b, v));
+const lerp = (a,b,t)=>a+(b-a)*t;
+
+/* ===========================
+   DOM
+=========================== */
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+const nutrientsEl = document.getElementById('nutrients');
+const coloniesEl = document.getElementById('colonies');
+const wormsEl = document.getElementById('worms');
+const splitsEl = document.getElementById('splits');
+const logEl = document.getElementById('log');
+const splitBar = document.getElementById('splitBar');
+
+const tickerInput = document.getElementById('tickerInput');
+const contractInput = document.getElementById('contractInput');
+const tickerLabel = document.getElementById('tickerLabel');
+const sigText = document.getElementById('sigText');
+const sigBars = document.getElementById('sigBars');
+const patternEl = document.getElementById('pattern');
+
+let TICKER = (tickerInput.value || 'WORM').toUpperCase().trim();
+let CONTRACT = (contractInput.value || '').trim();
+
+/* ===========================
+   Pattern + signature (harder to replicate)
+=========================== */
+let rng = makeRng(`${TICKER}|${CONTRACT||'NO-CONTRACT'}`);
+
+function setPattern(){
+  const t = (TICKER || 'WORM');
+  const chunk = (`${t} · `).repeat(32);
+  const block = (chunk + "\n").repeat(10);
+  patternEl.setAttribute('data-pattern', block);
+  tickerLabel.textContent = `$${t}`;
+}
+
+function computeSignature(){
+  const base = `${TICKER}|${(CONTRACT||'NO-CONTRACT')}`;
+  const seed = xmur3(base)();
+  const hex = seed.toString(16).padStart(8,'0').toUpperCase();
+  const sig = `${TICKER}-${hex.slice(0,4)}-${hex.slice(4)}`;
+  sigText.textContent = sig;
+
+  // barcode-like stamp
+  const r = makeRng(base);
+  const w = sigBars.clientWidth;
+  const h = sigBars.clientHeight;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.floor(w * devicePixelRatio));
+  c.height = Math.max(1, Math.floor(h * devicePixelRatio));
+  const g = c.getContext('2d');
+  g.scale(devicePixelRatio, devicePixelRatio);
+
+  g.clearRect(0,0,w,h);
+  g.fillStyle = 'rgba(255,255,255,.03)';
+  g.fillRect(0,0,w,h);
+
+  for(let i=0;i<22;i++){
+    const bw = 2 + Math.floor(r()*5);
+    const x = Math.floor(r()*(w-2));
+    const y = Math.floor(r()*(h-8));
+    const bh = 8 + Math.floor(r()*(h-10));
+    const blend = r();
+    const a = 0.18 + r()*0.22;
+    const color = blend < 0.5 ? `rgba(109,255,181,${a})` : `rgba(100,169,255,${a})`;
+    g.fillStyle = color;
+    g.fillRect(x,y,bw,bh);
+  }
+
+  sigBars.style.backgroundImage = `url(${c.toDataURL('image/png')})`;
+  sigBars.style.backgroundSize = 'cover';
+}
+
+function reseed(){
+  rng = makeRng(`${TICKER}|${CONTRACT||'NO-CONTRACT'}`);
+  // gently re-jitter worm noise so the “world” is unique
+  world.colonies.forEach(col => col.worms.forEach(w => w.noiseSeed = rng()*9999));
+}
+
+tickerInput.addEventListener('input', ()=>{
+  TICKER = (tickerInput.value || 'WORM').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);
+  tickerInput.value = TICKER;
+  setPattern(); computeSignature(); reseed();
+  logEvent(`Ticker set to $${TICKER}`, 'milestone');
+});
+contractInput.addEventListener('input', ()=>{
+  CONTRACT = contractInput.value.trim();
+  computeSignature(); reseed();
+  logEvent(`Signature locked`, 'milestone');
+});
+
+/* ===========================
+   World
+=========================== */
+function rand(a=1,b){
+  const t = rng();
+  if (b===undefined) return t*a;
+  return a + (b-a)*t;
+}
+
+const world = {
+  time: 0,
+  nutrients: 0,
+  splits: 0,
+  colonies: [],
+  scouts: [],
+  trails: true,
+  // “bank” for smooth spending so it doesn’t explode on one feed
+  spendBank: 0
+};
+
+function logEvent(msg, kind=null){
+  const d = new Date();
+  const ts = d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  const el = document.createElement('div');
+  el.className = 'evt';
+  el.innerHTML = `
+    <div class="t">${ts} ${kind ? `<span class="pill ${kind}">${kind}</span>`:''}</div>
+    <div class="m">${msg}</div>
+  `;
+  logEl.prepend(el);
+  while (logEl.childElementCount > 18) logEl.lastChild.remove();
+}
+
+function createColony(x,y){
+  return {
+    id: Math.floor(rand(1e6, 9e6)),
+    x, y,
+    r: rand(34, 62),
+    worms: [],
+    tint: rand(-0.06, 0.06),
+    pulse: rand(0, Math.PI*2)
+  };
+}
+
+function createWorm(colony){
+  // thickness in controlled range
+  const size = rand(CFG.wormSizeMin, CFG.wormSizeMax);
+  const len = Math.floor(rand(18, 34));
+  const pts = [];
+  const ang = rand(0, Math.PI*2);
+  const speed = rand(0.45, 0.95);
+
+  const sx = colony.x + Math.cos(ang)*rand(6, 18);
+  const sy = colony.y + Math.sin(ang)*rand(6, 18);
+
+  for(let i=0;i<len;i++){
+    const t = i/(len-1);
+    pts.push({
+      x: sx + Math.cos(ang + t*1.2)*t*rand(10, 26),
+      y: sy + Math.sin(ang + t*1.2)*t*rand(10, 26)
+    });
+  }
+
+  return {
+    colonyId: colony.id,
+    pts,
+    dir: ang,
+    speed,
+    wobble: rand(0.65, 1.25),
+    thickness: size,
+    noiseSeed: rand(0, 9999),
+    // growth “budget”
+    growth: rand(0.25, 1.0),
+  };
+}
+
+function init(){
+  resize();
+
+  world.time = 0;
+  world.nutrients = 0;
+  world.splits = 0;
+  world.scouts = [];
+  world.spendBank = 0;
+
+  world.colonies = [];
+  const c0 = createColony(canvas.width/2, canvas.height/2);
+  world.colonies.push(c0);
+
+  // start with a few worms (looks alive immediately)
+  for(let i=0;i<7;i++) c0.worms.push(createWorm(c0));
+
+  logEl.innerHTML = '';
+  logEvent('Genesis nest formed.', 'milestone');
+  logEvent('Feed the colony to generate nutrients.');
+  ui();
+}
+
+function ui(){
+  const totalWorms = world.colonies.reduce((s,c)=>s + c.worms.length, 0);
+  nutrientsEl.textContent = Math.floor(world.nutrients);
+  coloniesEl.textContent = world.colonies.length;
+  wormsEl.textContent = totalWorms;
+  splitsEl.textContent = world.splits;
+
+  // progress toward eligibility threshold (visual “coming soon”)
+  const pct = clamp(world.nutrients / CFG.costPerNewColony, 0, 1) * 100;
+  splitBar.style.width = `${pct.toFixed(1)}%`;
+}
+
+/* ===========================
+   Feeding mechanic (demo)
+   Replace simulateFeed() with onchain triggers later.
+=========================== */
+function simulateFeed(amount){
+  world.nutrients += amount;
+  world.spendBank += amount; // queued spending over time
+  logEvent(`Fed +${amount} nutrients`, amount >= CFG.bigFeed ? 'milestone' : null);
+}
+
+/* ===========================
+   Splitting / Scouts
+=========================== */
+function startScoutSplit(){
+  if (world.colonies.length >= CFG.maxColonies) return false;
+
+  // pick a source colony with worms
+  const src = world.colonies[Math.floor(rand(0, world.colonies.length))];
+  if (!src || src.worms.length < 3) return false;
+
+  // remove one worm to become scout
+  const scoutWorm = src.worms.splice(Math.floor(rand(0, src.worms.length)), 1)[0];
+  if (!scoutWorm) return false;
+
+  // destination point (keep inside canvas)
+  const pad = 120;
+  const tx = clamp(rand(pad, canvas.width - pad), pad, canvas.width - pad);
+  const ty = clamp(rand(pad, canvas.height - pad), pad, canvas.height - pad);
+
+  const scout = {
+    worm: scoutWorm,
+    fromId: src.id,
+    t: 0,
+    dur: CFG.scoutTravelSeconds,
+    sx: src.x, sy: src.y,
+    tx, ty,
+    wob: rand(0.9, 1.25)
+  };
+  world.scouts.push(scout);
+
+  world.splits++;
+  logEvent('Scout worm split off…', 'split');
+  return true;
+}
+
+function finishScout(scout){
+  // create new colony at target
+  const c = createColony(scout.tx, scout.ty);
+  world.colonies.push(c);
+
+  // scout worm becomes first worm of new colony (retarget pts)
+  scout.worm.colonyId = c.id;
+  // nudge points toward new colony center
+  scout.worm.pts.forEach((p,i)=>{
+    const t = i/(scout.worm.pts.length-1);
+    p.x = lerp(scout.tx, p.x, 0.35) + (t-0.5)*rand(-10,10);
+    p.y = lerp(scout.ty, p.y, 0.35) + (t-0.5)*rand(-10,10);
+  });
+  c.worms.push(scout.worm);
+
+  // add a couple fresh worms so colony feels immediate
+  const add = Math.floor(rand(2,4));
+  for(let i=0;i<add;i++){
+    if (c.worms.length >= CFG.maxWormsPerColony) break;
+    c.worms.push(createWorm(c));
+  }
+
+  logEvent(`New nest founded (${world.colonies.length}/${CFG.maxColonies}).`, 'milestone');
+}
+
+/* ===========================
+   Growth spending (nutrients -> life)
+=========================== */
+function spendNutrients(dt){
+  if (world.spendBank <= 0) return;
+
+  // spend smoothly (so growth isn't instant)
+  const spendRate = 40; // nutrients per second
+  const spend = Math.min(world.spendBank, spendRate * dt);
+  world.spendBank -= spend;
+
+  // distribute across colonies / worms
+  const totalWorms = world.colonies.reduce((s,c)=>s + c.worms.length, 0);
+  if (totalWorms <= 0) return;
+
+  // 1) lengthen worms (segments)
+  const segmentBudget = spend * 0.62;
+  const segmentsToAdd = segmentBudget / CFG.costPerSegment;
+
+  // 2) spawn new worms occasionally
+  const spawnBudget = spend * 0.38;
+
+  // Add length by increasing point count or stretching tail
+  let remainingSegments = segmentsToAdd;
+  for (let c of world.colonies){
+    for (let w of c.worms){
+      if (remainingSegments <= 0) break;
+      const add = Math.min(remainingSegments, rand(0.2, 0.65) * w.growth);
+      remainingSegments -= add;
+
+      // “add segment” by pushing one new point near tail
+      if (rand() < 0.22 && w.pts.length < 70){ // keep sane
+        const tail = w.pts[w.pts.length-1];
+        const prev = w.pts[w.pts.length-2] || tail;
+        const vx = tail.x - prev.x;
+        const vy = tail.y - prev.y;
+        const mag = Math.max(0.001, Math.hypot(vx,vy));
+        const nx = vx/mag, ny = vy/mag;
+        w.pts.push({ x: tail.x + nx*rand(4,8), y: tail.y + ny*rand(4,8) });
+      }
+    }
+  }
+
+  // Spawn new worms based on spawnBudget
+  let wormsToSpawn = Math.floor(spawnBudget / CFG.costPerNewWorm);
+  while (wormsToSpawn-- > 0){
+    const c = world.colonies[Math.floor(rand(0, world.colonies.length))];
+    if (!c) break;
+    if (c.worms.length >= CFG.maxWormsPerColony) continue;
+    c.worms.push(createWorm(c));
+  }
+}
+
+/* ===========================
+   Animation / Motion
+=========================== */
+function tick(dt){
+  world.time += dt;
+
+  // random split logic (eligibility + chance)
+  if (world.nutrients >= CFG.costPerNewColony && world.colonies.length < CFG.maxColonies){
+    const chance = CFG.baseSplitChance + (world.nutrients/100) * CFG.splitChancePer100N;
+    // test a few times per second (stable, not spammy)
+    if (rand() < chance * dt * 0.85){
+      // spending a chunk makes splits feel “earned”
+      world.nutrients -= Math.min(world.nutrients, CFG.costPerNewColony * 0.55);
+      startScoutSplit();
+    }
+  }
+
+  // convert nutrients into growth over time
+  spendNutrients(dt);
+
+  // move scouts
+  for (let i=world.scouts.length-1;i>=0;i--){
+    const s = world.scouts[i];
+    s.t += dt;
+    const u = clamp(s.t / s.dur, 0, 1);
+    // smoothstep easing
+    const e = u*u*(3 - 2*u);
+
+    // wavy path
+    const wave = Math.sin((world.time*2.1 + s.wob) * 2.0) * 18;
+    const px = lerp(s.sx, s.tx, e);
+    const py = lerp(s.sy, s.ty, e);
+
+    // pull worm points along the path
+    const head = s.worm.pts[0];
+    head.x = px + Math.cos(world.time*1.7 + s.wob)*wave*0.15;
+    head.y = py + Math.sin(world.time*1.5 + s.wob)*wave*0.15;
+
+    // follow chain
+    for (let k=1;k<s.worm.pts.length;k++){
+      const p = s.worm.pts[k];
+      const prev = s.worm.pts[k-1];
+      const dx = prev.x - p.x;
+      const dy = prev.y - p.y;
+      const dist = Math.max(0.001, Math.hypot(dx,dy));
+      const target = 6.2 + (s.worm.thickness*1.4);
+      const pull = (dist - target) * 0.45;
+      p.x += (dx/dist) * pull;
+      p.y += (dy/dist) * pull;
+    }
+
+    if (u >= 1){
+      finishScout(s);
+      world.scouts.splice(i,1);
+    }
+  }
+
+  // colonies “pulse”
+  for (const c of world.colonies){
+    c.pulse += dt * 0.9;
+  }
+
+  // worms motion within colonies
+  for (const col of world.colonies){
+    // gentle drift to keep colonies alive (no chaos)
+    const drift = 0.12;
+    col.x += Math.cos(world.time*0.35 + col.id*0.001)*drift;
+    col.y += Math.sin(world.time*0.31 + col.id*0.001)*drift;
+
+    for (const w of col.worms){
+      // head target around colony center
+      const head = w.pts[0];
+      const t = world.time;
+
+      const a = w.dir + Math.sin(t*w.wobble + w.noiseSeed)*0.55;
+      const sp = w.speed * 22 * (0.7 + 0.35*w.thickness);
+
+      // orbit-ish around colony
+      const ox = Math.cos(t*0.65 + w.noiseSeed)*col.r*0.55;
+      const oy = Math.sin(t*0.62 + w.noiseSeed)*col.r*0.55;
+
+      const tx = col.x + ox + Math.cos(a)*sp*0.012;
+      const ty = col.y + oy + Math.sin(a)*sp*0.012;
+
+      head.x = lerp(head.x, tx, 0.16);
+      head.y = lerp(head.y, ty, 0.16);
+
+      // constrain to canvas bounds softly
+      head.x = clamp(head.x, 30, canvas.width-30);
+      head.y = clamp(head.y, 30, canvas.height-30);
+
+      // follow chain (spring)
+      for (let i=1;i<w.pts.length;i++){
+        const p = w.pts[i];
+        const prev = w.pts[i-1];
+        const dx = prev.x - p.x;
+        const dy = prev.y - p.y;
+        const dist = Math.max(0.001, Math.hypot(dx,dy));
+        const target = 6.0 + (w.thickness*1.6) + Math.sin(t*0.9 + i*0.25)*0.25;
+        const pull = (dist - target) * 0.42;
+        p.x += (dx/dist) * pull;
+        p.y += (dy/dist) * pull;
+      }
+
+      // slowly rotate dir
+      w.dir += (Math.sin(t*0.25 + w.noiseSeed) * 0.0009);
+    }
+  }
+
+  ui();
+}
+
+function draw(){
+  const w = canvas.width, h = canvas.height;
+
+  if (world.trails){
+    ctx.fillStyle = `rgba(5,6,10,${CFG.backgroundFade})`;
+    ctx.fillRect(0,0,w,h);
+  } else {
+    ctx.clearRect(0,0,w,h);
+    // redraw subtle stage base
+    ctx.fillStyle = 'rgba(0,0,0,.12)';
+    ctx.fillRect(0,0,w,h);
+  }
+
+  // colony glows (soft)
+  for (const c of world.colonies){
+    const pulse = (Math.sin(c.pulse)*0.5+0.5);
+    const a = 0.06 + pulse*0.05;
+    const grd = ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r*2.2);
+    grd.addColorStop(0, `rgba(109,255,181,${a*0.75})`);
+    grd.addColorStop(0.55, `rgba(100,169,255,${a*0.55})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.arc(c.x,c.y,c.r*2.2,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // worms
+  for (const c of world.colonies){
+    for (const worm of c.worms){
+      drawWorm(worm, c);
+    }
+  }
+
+  // scouts overlay (slightly brighter)
+  for (const s of world.scouts){
+    drawWorm(s.worm, { x:s.tx, y:s.ty, tint:0, pulse:world.time, r:50 }, true);
+  }
+}
+
+function drawWorm(worm, colony, isScout=false){
+  const pts = worm.pts;
+  if (!pts || pts.length < 3) return;
+
+  // thickness by controlled range
+  const base = 1.45 * worm.thickness + (isScout ? 0.35 : 0);
+
+  // gradient-ish stroke: green->blue
+  const head = pts[0];
+  const tail = pts[pts.length-1];
+  const grad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+  grad.addColorStop(0, `rgba(109,255,181,${isScout?0.95:0.82})`);
+  grad.addColorStop(1, `rgba(100,169,255,${isScout?0.92:0.78})`);
+
+  // glow pass
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  ctx.strokeStyle = 'rgba(109,255,181,.10)';
+  ctx.lineWidth = base*7.6;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(100,169,255,.08)';
+  ctx.lineWidth = base*6.0;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.stroke();
+
+  // main pass
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = base*2.7;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y);
+  ctx.stroke();
+}
+
+/* ===========================
+   Loop + resize
+=========================== */
+let last = performance.now();
+
+function loop(now){
+  const dt = Math.min(0.033, (now-last)/1000);
+  last = now;
+
+  tick(dt);
+  draw();
+
+  requestAnimationFrame(loop);
+}
+
+function resize(){
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = Math.max(1, Math.floor(rect.width * devicePixelRatio));
+  canvas.height = Math.max(1, Math.floor(rect.height * devicePixelRatio));
+  ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+
+  // after resize, keep colonies in-bounds
+  for (const c of world.colonies){
+    c.x = clamp(c.x, 80, rect.width-80);
+    c.y = clamp(c.y, 80, rect.height-80);
+  }
+}
+window.addEventListener('resize', ()=>{ resize(); });
+
+/* ===========================
+   Buttons
+=========================== */
+document.getElementById('feedBtn').addEventListener('click', ()=>simulateFeed(CFG.smallFeed));
+document.getElementById('smallFeed').addEventListener('click', ()=>simulateFeed(CFG.smallFeed));
+document.getElementById('bigFeed').addEventListener('click', ()=>simulateFeed(CFG.bigFeed));
+
+document.getElementById('forceSplit').addEventListener('click', ()=>{
+  if (world.nutrients < CFG.costPerNewColony){
+    logEvent(`Need more nutrients to split (min ${CFG.costPerNewColony}).`, 'split');
+    return;
+  }
+  world.nutrients -= Math.min(world.nutrients, CFG.costPerNewColony * 0.55);
+  const ok = startScoutSplit();
+  if (!ok) logEvent('Split blocked (colony limit or not enough worms).', 'split');
+});
+
+document.getElementById('toggleTrails').addEventListener('click', (e)=>{
+  world.trails = !world.trails;
+  e.target.textContent = `Trails: ${world.trails ? 'On' : 'Off'}`;
+});
+
+document.getElementById('resetBtn').addEventListener('click', ()=>{
+  init();
+});
+
+/* ===========================
+   Split trigger helper
+=========================== */
+function startScoutSplit(){
+  if (world.colonies.length >= CFG.maxColonies) return false;
+  const src = world.colonies[Math.floor(rand(0, world.colonies.length))];
+  if (!src || src.worms.length < 3) return false;
+
+  const scoutWorm = src.worms.splice(Math.floor(rand(0, src.worms.length)), 1)[0];
+  if (!scoutWorm) return false;
+
+  const pad = 120;
+  const tx = clamp(rand(pad, canvas.getBoundingClientRect().width - pad), pad, canvas.getBoundingClientRect().width - pad);
+  const ty = clamp(rand(pad, canvas.getBoundingClientRect().height - pad), pad, canvas.getBoundingClientRect().height - pad);
+
+  world.scouts.push({
+    worm: scoutWorm,
+    fromId: src.id,
+    t: 0,
+    dur: CFG.scoutTravelSeconds,
+    sx: src.x, sy: src.y,
+    tx, ty,
+    wob: rand(0.9, 1.25)
+  });
+
+  world.splits++;
+  logEvent('Scout worm split off…', 'split');
+  return true;
+}
+
+function finishScout(s){
+  const c = createColony(s.tx, s.ty);
+  world.colonies.push(c);
+
+  s.worm.colonyId = c.id;
+  s.worm.pts.forEach((p,i)=>{
+    const t = i/(s.worm.pts.length-1);
+    p.x = lerp(s.tx, p.x, 0.35) + (t-0.5)*rand(-10,10);
+    p.y = lerp(s.ty, p.y, 0.35) + (t-0.5)*rand(-10,10);
+  });
+  c.worms.push(s.worm);
+
+  const add = Math.floor(rand(2,4));
+  for (let i=0;i<add;i++){
+    if (c.worms.length >= CFG.maxWormsPerColony) break;
+    c.worms.push(createWorm(c));
+  }
+
+  logEvent(`New nest founded (${world.colonies.length}/${CFG.maxColonies}).`, 'milestone');
+}
+
+/* ===========================
+   Boot
+=========================== */
+setPattern();
+computeSignature();
+init();
+requestAnimationFrame(loop);
+
+// helpful starter info
+logEvent('Tip: drop your neon logo in this folder as "logo.png".', 'milestone');
+</script>
+</body>
+</html>
